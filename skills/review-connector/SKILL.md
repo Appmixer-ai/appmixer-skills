@@ -354,8 +354,11 @@ Check against `references/20-mcp-servers.md`:
 - The MCP URL comes from a component input or the account while a stored credential is sent with it — **error** (credential exfiltration). Exception: a self-managed instance base URL from the account, validated `https:`, with a fixed path appended.
 - A credential in the URL (path or query) — **error**.
 - `client.close()` not in a `finally` that also covers a failed `connect` — **warning**.
-- An own `appmixer:mcpservers:*` service where the main connector's service would be accepted by the remote server — **warning**.
-- `validate` does not call the MCP endpoint, so a credential the MCP server rejects passes connect — **warning**.
+- MCP components that use another connector's service (`appmixer:<vendor>`) instead of the module's own `appmixer:mcpservers:<module>` — **error**: the module cannot connect an account where that connector is not installed.
+- `validate` only checks that the field is filled, or relies on `initialize` for a server that answers it for any key — **warning**. Ask whether it was tried with a wrong key.
+- `CallTool` / `MCPServer` read only `content[0].text` for a server that answers in several parts or in `structuredContent` — **warning**.
+- `CallTool` sends an `isError` result on `out` — **warning**.
+- A cloud-only rewrite that drops a base URL field but still sends the token of an account that carries one — **error**.
 - A stdio → remote rewrite without a major `bundle.json` bump and a `BREAKING:` entry naming changed tools and account changes — **error**.
 
 ### Dependency changes only (a `package.json` or `package-lock.json` changed)

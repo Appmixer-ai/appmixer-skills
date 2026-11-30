@@ -46,7 +46,7 @@ src/appmixer/mcpservers/<module>/
 ├── bundle.json
 ├── package.json         # @modelcontextprotocol/sdk + zod only
 ├── lib.js               # mcpCall() against the fixed vendor URL
-├── auth.js              # only when no existing service can be reused (see Auth)
+├── auth.js              # the module's own service (see Auth); none when the server needs no account
 ├── MCPServer/
 ├── ListTools/
 └── CallTool/
@@ -96,6 +96,17 @@ module.exports = {
 - **Streamable HTTP.** Use `SSEClientTransport` only when the vendor offers SSE
   and nothing else.
 - **Do not log headers or the transport options** — they hold the credential.
+- **Keep every part of a tool result.** `content` is a list. Some servers put a
+  one-line summary first and the data after it: GitHub's `get_file_contents`
+  sends the file as a second, embedded `resource` part; Lara and CircleCI send
+  the data in `structuredContent`. A component that reads only
+  `content[0].text` returns "successfully downloaded text file" without the
+  file. Call the tools the flow will use and look at the raw result before
+  deciding what goes on `output` — in `CallTool` and in `MCPServer`'s answer to
+  the agent.
+- **`CallTool` fails on `isError`.** A tool that failed answers with
+  `isError: true` and the reason as its text; throw a `CancelError` instead of
+  sending that text on `out` as a result.
 - **Vendor tool filters** (toolset headers such as `X-MCP-Toolsets` or
   `X-Gitlab-Enabled-Mcp-Server-Toolsets`, `?features=` query parameters, a
   read-only path) are exposed as `MCPServer` properties when the full tool list
@@ -103,18 +114,27 @@ module.exports = {
 
 ## Auth
 
-1. **Reuse the main connector's service** when the vendor's remote server
-   accepts that credential — `"auth": { "service": "appmixer:<vendor>" }` on all
-   three components, as `teamwork_mcp` uses `appmixer:teamwork`. One account then
-   serves the connector and its MCP server. Extra OAuth scopes the MCP server
-   needs go into the components' `auth.scope`, not into the service defaults.
-2. **Otherwise an own service** `appmixer:mcpservers:<module>`. Use the
-   credential the remote server documents for server-to-server use: an API key
-   or token in a header (`Authorization: Bearer …` or the vendor's header).
-   `validate` sends `initialize` (or `tools/list`) to the MCP URL, so a
-   credential the MCP server rejects fails at connect time — not at the first
-   tool call. GitLab, for example, rejects legacy PATs on its MCP server while
-   its REST API accepts them.
+1. **The module has its own service**, `appmixer:mcpservers:<module>`, with its
+   own `auth.js` — also when the vendor has a regular connector with the same
+   credential. A bundle cannot depend on another connector: components that
+   point at `appmixer:<vendor>` cannot connect an account on an instance where
+   only the MCP module is installed (`teamwork_mcp` 1.x did that and had to be
+   changed in 2.0.0). An OAuth module therefore needs its own `clientId` /
+   `clientSecret` in the Backoffice and its own callback
+   (`/auth/mcpservers/callback`).
+2. **Use the credential the remote server documents for server-to-server use**:
+   an API key or token in a header (`Authorization: Bearer …` or the vendor's
+   header). **`validate` must really check it — try it with a wrong key before
+   you trust it.** Many remote servers answer `initialize` and `tools/list` for
+   any key and refuse a wrong one only when a tool is called:
+   - the server answers 401 to `initialize` (Octagon, Perplexity, CircleCI,
+     GitHub) → an `initialize` POST with `context.httpRequest` is enough;
+   - it does not (Firecrawl, Upstash) → check the key against the vendor's REST
+     API;
+   - there is no simple REST call (Lara signs its requests) → call a cheap
+     read-only tool through `lib.mcpCall` and fail on `isError`. Load `./lib`
+     inside `validate`, so the MCP SDK is needed only when an account is
+     connected.
 3. **OAuth-only remote servers.** If the vendor lets you pre-register an OAuth
    app, write a normal `oauth2` auth.js against the vendor's authorization server
    (the protected-resource metadata at `/.well-known/oauth-protected-resource`
@@ -140,11 +160,14 @@ A rewrite to the remote server is a **major** `bundle.json` bump with a
   selection and every `CallTool` store tool names — list the removed and renamed
   tools.
 - **Account.** Keep the service name and auth field names whenever the remote
-  server takes the same credential, so existing accounts keep working. When the
-  rewrite switches to the main connector's service, say that users reconnect
-  once.
+  server takes the same credential, so existing accounts keep working.
 - **Removed options** (a self-hosted base URL the remote server no longer
-  supports, a concurrency setting, …).
+  supports, a concurrency setting, …). When the remote server is cloud only,
+  remove the base URL field **and refuse an existing account that still carries
+  one** — in `lib.js` and in `validate` — so the token of a self-hosted instance
+  is never sent to the vendor's cloud.
+- **Network.** The engine now needs outbound HTTPS to the MCP host, which may be
+  a different host than the vendor's REST API.
 
 Keep the directory and component names — renaming them breaks every saved flow.
 
@@ -154,4 +177,9 @@ Keep the directory and component names — renaming them breaks every saved flow
   the vendor's, so check the names the description and E2E flow rely on.
 - `CallTool` with one read-only tool.
 - An agent flow with `MCPServer` on the `tools` port, as in `18-ai-agents.md`.
-- A wrong credential: `validate` rejects it with the vendor's message.
+- A wrong credential: `validate` rejects it with the vendor's message. Do not
+  skip this one — it is the only way to find a server that accepts any key at
+  `initialize`.
+- When the old and the new server have the same tools, a passing flow does not
+  show which code ran: look in the run's log for something only the remote
+  server has (a new tool, a new parameter in a tool's schema).
