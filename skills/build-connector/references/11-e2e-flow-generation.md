@@ -229,6 +229,14 @@ you run a deterministic validator and fix anything it flags, looping until clean
       sticky note (top-level `notes`, rule 19) with numbered manual steps to
       fire the event, plus a longer AfterAll `timeout` (600) so a human has time to click
       through. The flow then serves as a repeatable manual verification harness.
+      Mark it with `"customFields": { "manual": "<one line: what the person does, and why the
+      API cannot>" }` next to `name`. Unattended runs (the pipeline's Testing stage) skip a
+      flow with the marker instead of waiting for its timeout, and `appmixer e2e coverage`
+      reports it as manual. Put the marker in `customFields`, not at the top level: the flow
+      API rejects an unknown top-level key with 400. Example: cliniko
+      `test-flow-newinvoice-trigger.json` (the Cliniko API cannot create invoices). Before you
+      reach for it, check that the event really cannot be provoked: a manual flow proves
+      nothing in CI.
     - **Verify the trigger's topic fires at all** before writing the flow: a
       generic "updated" topic can be dead for the whole real journey (per-step
       topics fire instead). Probe the topic with a direct API call first — a
