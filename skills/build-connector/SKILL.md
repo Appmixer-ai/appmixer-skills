@@ -80,8 +80,8 @@ user to poll in the flow, and never expose the callback URL as a component input
 **Before adding or rewriting an MCP server connector (`appmixer.mcpservers.*`), read
 `20-mcp-servers.md`.** If the vendor runs an official remote MCP server, the
 connector calls it over Streamable HTTP at a fixed URL — no bundled `server.js`,
-no stdio child process — and reuses the main connector's auth when the remote
-server accepts it. A local stdio server is only for vendors without a hosted one.
+no stdio child process — with the module's own auth service, and a `validate`
+that was tried with a wrong key. A local stdio server is only for vendors without a hosted one.
 
 **Before writing an AI Agent for an LLM connector, read `18-ai-agents.md`.** All
 agents share one contract: `model`, `instructions`, `prompt`, `threadId`, `fileId`,
