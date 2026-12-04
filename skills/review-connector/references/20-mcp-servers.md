@@ -206,8 +206,8 @@ owner's bill. Until the engine authenticates it:
   list), a JSON object, a number, `true`/`false`. An empty field is dropped.
   A value that does not parse is a `CancelError` naming the field and the
   expected format. Read the type from a nullable form too: CircleCI declares
-  optional parameters as `"type": ["null", "integer"]`. Map `integer` to the `number` inspector type and add the
-  format to the field's tooltip.
+  optional parameters as `"type": ["null", "integer"]`. Map `integer` to the
+  `number` inspector type and add the format to the field's tooltip.
 - **`isError` fails the message** instead of sending the error text on `out`
   as if it were a result: a `CancelError` with the tool's text. A rate limit
   (`429` / "rate limit" in the text) is a plain `Error`, so the engine retries
@@ -215,7 +215,7 @@ owner's bill. Until the engine authenticates it:
 
 ### auth.js
 
-- **`validate` calls the MCP endpoint** (an `initialize` POST, see Auth item 1)
+- **`validate` calls the MCP endpoint** (an `initialize` POST, see Auth item 2)
   and on 401/403 shows the vendor's own reason (`err.response.data.error.message`
   or the vendor's field).
 - **Never rethrow the HTTP client's error.** The axios error from
@@ -229,7 +229,8 @@ owner's bill. Until the engine authenticates it:
 `appmixer connector validate` rule `mcp-remote-standards` (Appmixer-ai/appmixer-cli#502)
 runs on every module whose own `.js` files use the Streamable HTTP or SSE
 client transport: a request `timeout:` in the client code, the Tools selection
-read in `MCPServer`'s `callTool` branch, `isError` read in `CallTool`, no caught
+read in `MCPServer`'s `callTool` branch (when `MCPServer` offers one; the
+generic `streamable_http_mcp` does not), `isError` read in `CallTool`, no caught
 error rethrown as is in `auth.js` (failures), and an `MCPServer` response
 status other than 200 (warning). The other rules here are checked by the
 review-connector skill.
@@ -248,7 +249,9 @@ review-connector skill.
    tool call. GitLab, for example, rejects legacy PATs on its MCP server while
    its REST API accepts them. Always try `validate` with a wrong key: some
    servers answer `initialize` and `tools/list` for any key (Firecrawl's keyless
-   mode) — then validate against a vendor REST endpoint that needs the key.
+   mode) — then validate against a vendor REST endpoint that needs the key, or,
+   when there is none, call one cheap read-only tool (Google Maps rejects a
+   wrong key only at `tools/call`).
 3. **OAuth-only remote servers.** If the vendor lets you pre-register an OAuth
    app, write a normal `oauth2` auth.js against the vendor's authorization server
    (the protected-resource metadata at `/.well-known/oauth-protected-resource`
@@ -273,10 +276,11 @@ A rewrite to the remote server is a **major** `bundle.json` bump with a
   mostly survive (tools are listed at run time), but the `MCPServer` **Tools**
   selection and every `CallTool` store tool names — list the removed and renamed
   tools.
-- **Account.** Keep the service name and auth field names whenever the remote
-  server takes the same credential, so existing accounts keep working. When the
-  credential changes (another key type, a new field), say that users reconnect
-  once.
+- **Account.** Keep the module's own service name and auth field names whenever
+  the remote server takes the same credential, so existing accounts keep
+  working. When the credential changes (another key type, a new field), or the
+  module moves off another connector's service to its own (Auth item 1), say
+  that users reconnect once.
 - **Removed options** (a self-hosted base URL the remote server no longer
   supports, a concurrency setting, …).
 
@@ -284,7 +288,7 @@ Keep the directory and component names — renaming them breaks every saved flow
 
 ## Testing
 
-- **Unit tests** (`test/mcpservers/<module>.test.js`, SDK stubbed through
+- **Unit tests** (`test/mcpservers/<vendor>-call-tool.test.js`, SDK stubbed through
   `Module._load`): CallTool type conversion and one connection per call
   (`connect` and `close` once), the request `timeout`, `isError` →
   `CancelError` and 429 → retryable `Error`, a 401 → `CancelError`;
@@ -295,9 +299,11 @@ Keep the directory and component names — renaming them breaks every saved flow
   with a real account — the tool list is the vendor's, so check the names the
   description relies on; `CallTool` with one read-only tool, and one tool with
   an array or number parameter typed as text; `MCPServer` through its own
-  webhook as the agent calls it (`?action=listTools`, `?action=callTool`,
-  `appmixer.utils.http.Post` + `g_webhookUrl`), with **Tools** limited and a
-  `callTool` for a tool outside the selection asserted as refused.
+  webhook as the agent calls it (`?action=listTools`, `?action=callTool`), with
+  **Tools** limited and a `callTool` for a tool outside the selection asserted
+  as refused. The caller is `appmixer.utils.http.Post`; its URL is its own
+  `g_webhookUrl` with its component id replaced (`g_replace`) by the
+  `MCPServer`'s, so the flow survives import to another instance.
 - **The slowest tool** once, live: it must finish within `REQUEST_TIMEOUT_MS`.
 - **An agent flow** with `MCPServer` on the `tools` port, as in
   `18-ai-agents.md`.

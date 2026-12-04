@@ -377,6 +377,12 @@ the tool and the asserts must match the tool's exact text, not the model's prose
 Condition clauses are `input` / `operator` / `value` — a clause written with
 Assert's `field` / `expected` is always true and the branch test passes by accident.
 
+**MCP server connectors (`appmixer.mcpservers.*`) test `MCPServer` through its
+webhook** — see `references/20-mcp-servers.md` → "Testing". No agent and no
+model: `appmixer.utils.http.Post` calls `?action=listTools` and
+`?action=callTool` as the agent would, with **Tools** limited, and one
+`callTool` for a tool outside the selection is asserted as refused.
+
 ## After changes
 
 If testing leads to fixes:
