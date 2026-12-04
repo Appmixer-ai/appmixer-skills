@@ -167,6 +167,12 @@ owner's bill. Until the engine authenticates it:
   with status code 500" and cannot correct itself. It also keeps the engine
   from retrying the webhook message.
 - Answer `output` on the `out` port as well, so a flow can act on the call.
+- **Give the agent the data, not only the summary.** Some servers put a one-line
+  summary in `content[0].text` and the data in `structuredContent` (Lara's
+  `translate` answers "Translated 1 segments to cs-CZ" there, the translation
+  only in `structuredContent`). Check what your tools return; when the text is
+  only a summary, answer the summary, a newline and the `structuredContent`
+  JSON on success, in `MCPServer` and on `CallTool`'s `out`.
 
 ```javascript
 } else if (action === 'callTool') {
