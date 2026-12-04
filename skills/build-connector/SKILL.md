@@ -57,7 +57,7 @@ https://github.com/appmixer-ai/appmixer-connectors.
 | `17-demo-flows.md` | Optional demo flows in `artifacts/demo-flows/` — conventions, the schema-variable rule |
 | `18-ai-agents.md` | AI Agent components — the `tools` port (plain tools, chains, `Tool Start`, MCP), memory, files, testing |
 | `19-security-dependency-fixes.md` | Fixing a vulnerable npm dependency — `npm ci` lockfiles, Node 18, `overrides`, one bump per connector |
-| `20-mcp-servers.md` | MCP server connectors (`appmixer.mcpservers.*`) — remote first, fixed vendor URL, auth reuse, rewriting a stdio one |
+| `20-mcp-servers.md` | MCP server connectors (`appmixer.mcpservers.*`) — remote first, fixed vendor URL, own auth, the reference lib.js / MCPServer / CallTool, rewriting a stdio one |
 
 Consult these when generating code, debugging failures, or reviewing output.
 
