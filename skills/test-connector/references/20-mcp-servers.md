@@ -13,10 +13,15 @@ Do not bundle, port or spawn a local copy of a server the vendor already hosts.
 Decide in this order and write the outcome into the change description:
 
 1. **Official remote server** (hosted by the vendor, Streamable HTTP or SSE) →
-   use it. This is the default.
-2. **Only an official local package** (npm / Docker, stdio) → stdio is allowed,
-   under the dependency rules in `19-security-dependency-fixes.md` (Node 18 — a
-   bundled `server.js` when the package needs a newer Node).
+   use it. This is the default. **Not yet** when the server takes only OAuth
+   with a client obtained at connect time (dynamic client registration or
+   CIMD, no app to pre-register): Appmixer cannot connect such a service until
+   Appmixer-ai/appmixer-core#5249 ships (see Auth item 3). Do not build or
+   rewrite it yet; note on its issue that it waits for that.
+2. **Only an official local package** (npm / Docker, stdio) → stdio is allowed.
+   Its dependencies follow `19-security-dependency-fixes.md`; tenants run
+   Node 18, so a package that needs a newer Node is ported into a bundled
+   `server.js`, and the change description says so.
 3. **No vendor server at all** (community package, or no external service) →
    only with a stated reason; prefer an action connector instead.
 
@@ -39,9 +44,20 @@ The same three components as every MCP connector — `MCPServer` (what the agent
 `tools` port links to; answers `?action=listTools` / `?action=callTool`),
 `ListTools` and `CallTool`. Reference implementation:
 `appmixer.mcpservers.chatmcp_server_perplexity_ask` in appmixer-connectors
-(appmixer-connectors#1583). Copy its `lib.js`, `MCPServer.js` and `CallTool.js`
-and change only the URL, the headers and the vendor name in the messages; the
-rest of this section says why each part is there.
+(Appmixer-ai/appmixer-connectors#1583). Copy its `lib.js` (with
+`normalizeMultiselectInput`, `coerceArguments` and `isRateLimited`, which the
+snippet below leaves out), `MCPServer.js` and `CallTool.js`, and change the
+URL, the headers and the vendor name in the messages and in `isRateLimited`.
+Two parts depend on the server and are not in the Perplexity code:
+
+- **Nullable parameter types** (`"type": ["null", "integer"]`): take
+  `schemaType()` and its use in `coerceArguments` and `CallTool`'s inspector
+  from `circleci_mcp_server_circleci` (Appmixer-ai/appmixer-connectors#1586).
+- **A summary in `content[0].text`, the data in `structuredContent`**: take the
+  answer from `translated_lara_mcp` (Appmixer-ai/appmixer-connectors#1584).
+  See MCPServer.
+
+The rest of this section says why each part is there.
 
 ```
 src/appmixer/mcpservers/<module>/
@@ -92,7 +108,8 @@ const describeError = (context, err) => {
 // Several requests (listTools, then callTool) share one connection.
 const withClient = async (context, auth, fn) => {
 
-    const client = new Client({ name: `appmixer:${context.flowId}:${context.componentId}`, version: '1.0.0' });
+    const clientName = `mcp-client:${context.flowId}:${context.componentId}:${Math.random().toString(36).substring(7)}`;
+    const client = new Client({ name: clientName, version: '1.0.0' });
     const transport = new StreamableHTTPClientTransport(new URL(MCP_URL), {
         requestInit: { headers: getHeaders(auth) }
     });
@@ -124,14 +141,17 @@ module.exports = {
 
 - **The URL is a constant.** The account's credential goes only to the vendor's
   origin. The one exception is a vendor with self-managed instances (GitLab):
-  the account holds the instance base URL, `lib.js` appends the fixed path, and
-  the base is validated in `auth.js` (`https:` only). A URL taken from a
-  component input is what the generic `streamable_http_mcp` connector is for —
-  never combine a user-supplied URL with a stored credential.
+  the account holds the instance base URL and `lib.js` appends the fixed path.
+  The base is checked as `02-authentication.md` → "Auth Fields That Become Part
+  of the Request Host" requires: `https:` only, no username or password, only
+  `url.origin` used, as typed, by one helper that `auth.js` and every component
+  call. A URL taken from a component input is what the generic
+  `streamable_http_mcp` connector is for — never combine a user-supplied URL
+  with a stored credential.
 - **Close the client in `finally`**, including when `connect` throws. The SDK's
-  timeout only rejects the pending request; the HTTP request or SSE stream
-  behind it is aborted by `close()`. Without it, a timed-out call keeps its
-  socket open.
+  timeout rejects the pending request and sends `notifications/cancelled` to
+  the server; the HTTP request or SSE stream behind it is aborted only by
+  `close()`. Without it, a timed-out call keeps its socket open.
 - **Pass a request `timeout`** on every call. The SDK default of 60 s is
   shorter than many vendor tools take. Set it from the slowest tool you
   measured, with headroom; 5 minutes fits every server we use.
@@ -140,8 +160,9 @@ module.exports = {
   its `cause`. Everything else passes unchanged, so the engine retries
   timeouts and 5xx answers.
 - **A stream cut halfway waits for the timeout.** When the server answers with
-  SSE and the stream breaks before the result, the SDK does not reject the
-  request; it settles at `REQUEST_TIMEOUT_MS`. Known, accepted — do not try to
+  SSE and the stream breaks before the result, the SDK resumes it only if the
+  server sent an event ID; otherwise it does not reject the request, and the
+  request settles at `REQUEST_TIMEOUT_MS`. Known, accepted — do not try to
   detect it from SDK error texts.
 - **Streamable HTTP.** Use `SSEClientTransport` only when the vendor offers SSE
   and nothing else.
@@ -205,9 +226,11 @@ owner's bill. Until the engine authenticates it:
   a JSON array (for an array of strings also a comma- or newline-separated
   list), a JSON object, a number, `true`/`false`. An empty field is dropped.
   A value that does not parse is a `CancelError` naming the field and the
-  expected format. Read the type from a nullable form too: CircleCI declares
-  optional parameters as `"type": ["null", "integer"]`. Map `integer` to the
-  `number` inspector type and add the format to the field's tooltip.
+  expected format. Map `integer` to the `number` inspector type; an array or
+  object field gets the expected format in its tooltip. Read the type from a
+  nullable form too (`"type": ["null", "integer"]`, CircleCI's optional
+  parameters): with `type` read as is, such a field gets a text input and its
+  value goes to the server unconverted (see Shape).
 - **`isError` fails the message** instead of sending the error text on `out`
   as if it were a result: a `CancelError` with the tool's text. A rate limit
   (`429` / "rate limit" in the text) is a plain `Error`, so the engine retries
@@ -218,22 +241,27 @@ owner's bill. Until the engine authenticates it:
 - **`validate` calls the MCP endpoint** (an `initialize` POST, see Auth item 2)
   and on 401/403 shows the vendor's own reason (`err.response.data.error.message`
   or the vendor's field).
-- **Never rethrow the HTTP client's error.** The axios error from
+- **Never let the HTTP client's error out of `validate`.** The axios error from
   `context.httpRequest` holds the request in `err.config`, with the
   `Authorization` header — the key is in `err.toJSON()` and `util.inspect(err)`.
-  Throw a new `Error` with the status and the vendor's reason, or the network
-  `err.code`.
+  Catch it and throw a new `Error` with the status and the vendor's reason, or
+  the network `err.code`. A `validate` without a `try`/`catch` leaks the key
+  the same way as one that rethrows.
 
 ### What the validator checks
 
 `appmixer connector validate` rule `mcp-remote-standards` (Appmixer-ai/appmixer-cli#502)
 runs on every module whose own `.js` files use the Streamable HTTP or SSE
 client transport: a request `timeout:` in the client code, the Tools selection
-read in `MCPServer`'s `callTool` branch (when `MCPServer` offers one; the
-generic `streamable_http_mcp` does not), `isError` read in `CallTool`, no caught
-error rethrown as is in `auth.js` (failures), and an `MCPServer` response
-status other than 200 (warning). The other rules here are checked by the
-review-connector skill.
+read in `MCPServer`'s `callTool` branch (when `MCPServer` offers one), `isError`
+read in `CallTool`, no caught error rethrown as is in `auth.js` (failures), and
+an `MCPServer` response status other than 200 (warning). It does not see a
+`validate` that has no `try`/`catch` at all. The review-connector skill checks
+the rest.
+
+The generic `streamable_http_mcp` (the user enters the URL and the request
+headers in the component, no account) follows the same rules except the fixed
+URL, the Tools selection and `auth.js`, which it does not have.
 
 ## Auth
 
@@ -253,17 +281,30 @@ review-connector skill.
    when there is none, call one cheap read-only tool (Google Maps rejects a
    wrong key only at `tools/call`).
 3. **OAuth-only remote servers.** If the vendor lets you pre-register an OAuth
-   app, write a normal `oauth2` auth.js against the vendor's authorization server
-   (the protected-resource metadata at `/.well-known/oauth-protected-resource`
-   names it). If the server has no app you can pre-register — the client is
-   obtained by **CIMD** (a client metadata document) or **dynamic client
-   registration** — the pattern is a module-level plugin (public CIMD document,
-   discovery, one registration stored in the plugin's service state) plus an
-   `oauth2` auth.js with PKCE. It depends on two engine changes
-   (Appmixer-ai/appmixer-core#5249) and has no released reference connector yet:
-   until it has one, stop and raise it instead of inventing a variant. In
-   particular, a PKCE verifier derived from the ticket is not acceptable for a
-   client without a secret — the ticket is public.
+   app (a client ID and secret from its developer portal), write a normal
+   `oauth2` auth.js against the vendor's authorization server (the
+   protected-resource metadata at `/.well-known/oauth-protected-resource`
+   names it).
+
+   **Not supported yet, planned: OAuth without configured client credentials,
+   with PKCE.** Many remote servers have no app to pre-register: the client is
+   obtained at connect time by **dynamic client registration** or **CIMD** (a
+   client metadata document). It is a public client — no client secret, and
+   PKCE is the only protection of the authorization code. Appmixer cannot
+   connect such a service today:
+   - an `oauth2` service without a configured `clientId` / `clientSecret` fails
+     with "No credentials available";
+   - the auth context has no secret PKCE verifier.
+
+   Both are planned in Appmixer-ai/appmixer-core#5249
+   (`clientCredentials: 'optional'` and `context.pkceVerifier`). Until it is
+   released, do not build such a connector: stop, and note on its issue that
+   it waits for that issue. Do not work around it. A PKCE verifier
+   derived from the ticket protects nothing here: the ticket is the `state`
+   parameter, in the same redirect URL as the code. The connector side (a
+   module-level plugin with the public CIMD document, discovery and one
+   registration in the plugin's service state, plus an `oauth2` auth.js with
+   PKCE) is designed in Appmixer-ai/appmixer-components#3142.
 4. **Never put a credential in the URL**, even where the vendor still accepts it
    (Firecrawl once documented `/{API_KEY}/v2/mcp`): URLs end up in logs.
 
@@ -288,8 +329,10 @@ Keep the directory and component names — renaming them breaks every saved flow
 
 ## Testing
 
-- **Unit tests** (`test/mcpservers/<vendor>-call-tool.test.js`, SDK stubbed through
-  `Module._load`): CallTool type conversion and one connection per call
+- **Unit tests** in the module's `artifacts/test/` (`09-testing.md`; the
+  modules ported so far keep theirs in the workspace `test/mcpservers/`, which
+  `npm run test-unit` runs too), SDK stubbed through `Module._load`: CallTool
+  type conversion and one connection per call
   (`connect` and `close` once), the request `timeout`, `isError` →
   `CancelError` and 429 → retryable `Error`, a 401 → `CancelError`;
   `MCPServer` refusing an unselected tool without contacting the server and

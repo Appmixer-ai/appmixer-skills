@@ -82,7 +82,9 @@ user to poll in the flow, and never expose the callback URL as a component input
 connector calls it over Streamable HTTP at a fixed URL — no bundled `server.js`,
 no stdio child process — with its own service `appmixer:mcpservers:<module>`,
 never the main connector's. A local stdio server is only for vendors without a
-hosted one.
+hosted one. A remote server that takes only OAuth with a client obtained at
+connect time (dynamic client registration, CIMD) cannot be connected yet —
+planned in Appmixer-ai/appmixer-core#5249; stop and note it on the issue.
 
 **Before writing an AI Agent for an LLM connector, read `18-ai-agents.md`.** All
 agents share one contract: `model`, `instructions`, `prompt`, `threadId`, `fileId`,

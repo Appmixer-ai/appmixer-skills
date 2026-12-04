@@ -351,17 +351,21 @@ Check against `references/18-ai-agents.md`:
 ### MCP server connectors only (`appmixer.mcpservers.*`)
 Check against `references/20-mcp-servers.md`:
 - A new or changed MCP connector spawns a local server (`StdioClientTransport`, `server.js`, a vendor MCP package) although the vendor runs an official remote MCP server — **error**. Name the remote URL.
-- The MCP URL comes from a component input or the account while a stored credential is sent with it — **error** (credential exfiltration). Exception: a self-managed instance base URL from the account, validated `https:`, with a fixed path appended.
+- The MCP URL comes from a component input or the account while a stored credential is sent with it — **error** (credential exfiltration). Exception: a self-managed instance base URL from the account, checked as `02-authentication.md` requires (`https:` only, no userinfo, only `url.origin`, one helper for `auth.js` and every component), with a fixed path appended.
 - A credential in the URL (path or query) — **error**.
 - `client.close()` not in a `finally` that also covers a failed `connect` — **warning**.
 - No request `timeout` passed to `callTool` / `listTools` (the SDK default of 60 s cuts slow tools off) — **error**.
 - `MCPServer` `callTool` runs a tool that is not checked in **Tools** (its webhook answers without credentials) — **error**.
 - `MCPServer` answers a failed `callTool` with an error status (the agent's model then sees only "status code 500") — **warning**.
-- `auth.js` `validate` rethrows the caught HTTP client error (its `config` holds the credential) — **error**.
-- `CallTool` sends text-field values to `array` / `object` / `number` parameters unconverted, or sends an `isError` result on `out` — **error**.
+- `auth.js` `validate` rethrows the caught HTTP client error, or has no `try`/`catch` so it escapes uncaught (its `config` holds the credential) — **error**.
+- Headers or transport options logged (they hold the credential) — **error**.
+- `CallTool` sends text-field values to `array` / `object` / `number` parameters unconverted (nullable types such as `["null", "integer"]` included), or sends an `isError` result on `out` — **error**.
+- `MCPServer` or `CallTool` answers only `content[0].text` where the server puts just a summary there and the data in `structuredContent` — **warning**.
+- `MCPServer` does not send `output` on its `out` port — **warning**.
 - A 401/403 from the MCP server is retried instead of failing as a `CancelError` — **warning**.
 - The module points at another connector's service (`appmixer:<vendor>`) instead of its own `appmixer:mcpservers:<module>` — **error**: a bundle cannot depend on another connector.
-- `validate` does not call the MCP endpoint (or, for a server that accepts any key, a vendor endpoint that needs it), so a rejected credential passes connect — **warning**.
+- `validate` does not call the MCP endpoint (or, for a server that accepts any key, a vendor endpoint or a cheap tool that needs it), so a rejected credential passes connect — **warning**.
+- An OAuth connector for a server whose client is obtained at connect time (dynamic client registration, CIMD), or a PKCE verifier derived from the ticket — **error**: not supported until Appmixer-ai/appmixer-core#5249 ships.
 - A stdio → remote rewrite without a major `bundle.json` bump and a `BREAKING:` entry naming changed tools and account changes — **error**.
 
 ### Dependency changes only (a `package.json` or `package-lock.json` changed)
