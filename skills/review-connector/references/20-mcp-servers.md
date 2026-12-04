@@ -205,7 +205,8 @@ owner's bill. Until the engine authenticates it:
   a JSON array (for an array of strings also a comma- or newline-separated
   list), a JSON object, a number, `true`/`false`. An empty field is dropped.
   A value that does not parse is a `CancelError` naming the field and the
-  expected format. Map `integer` to the `number` inspector type and add the
+  expected format. Read the type from a nullable form too: CircleCI declares
+  optional parameters as `"type": ["null", "integer"]`. Map `integer` to the `number` inspector type and add the
   format to the field's tooltip.
 - **`isError` fails the message** instead of sending the error text on `out`
   as if it were a result: a `CancelError` with the tool's text. A rate limit
