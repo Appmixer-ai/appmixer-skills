@@ -56,6 +56,9 @@ Two parts depend on the server and are not in the Perplexity code:
 - **A summary in `content[0].text`, the data in `structuredContent`**: take the
   answer from `translated_lara_mcp` (Appmixer-ai/appmixer-connectors#1584).
   See MCPServer.
+- **A summary in `content[0].text`, the data in a later part of `content`**:
+  take `resultToText()` from `modelcontextprotocol_server_github`
+  (Appmixer-ai/appmixer-connectors#1587). See MCPServer.
 
 The rest of this section says why each part is there.
 
@@ -194,6 +197,13 @@ owner's bill. Until the engine authenticates it:
   only in `structuredContent`). Check what your tools return; when the text is
   only a summary, answer the summary, a newline and the `structuredContent`
   JSON on success, in `MCPServer` and on `CallTool`'s `out`.
+- **`content` is a list — read every part.** GitHub's `get_file_contents`
+  answers "successfully downloaded text file (SHA: …)" in `content[0]` and the
+  file itself as a second part of type `resource` (`resource.text`). A
+  component that reads only `content[0].text` returns the summary without the
+  file. Join the parts in order: `text` parts as they are, a `resource` part's
+  `resource.text` (its `uri` when it only carries a binary `blob`), a
+  `resource_link`'s `uri`. A result with one text part stays as it is.
 
 ```javascript
 } else if (action === 'callTool') {
@@ -324,6 +334,18 @@ A rewrite to the remote server is a **major** `bundle.json` bump with a
   that users reconnect once.
 - **Removed options** (a self-hosted base URL the remote server no longer
   supports, a concurrency setting, …).
+- **A cloud-only server and accounts that carry a base URL.** Removing the base
+  URL field from `auth.js` is not enough: accounts connected before the rewrite
+  still hold it, with the token of a self-hosted instance. Refuse such an
+  account — in `lib.js` before the request and in `validate` — with a message
+  that says the MCP server is cloud only, so that token is never sent to the
+  vendor's cloud (`circleci_mcp_server_circleci`,
+  Appmixer-ai/appmixer-connectors#1586). Do not send the token to the stored
+  base URL in `validate` either.
+- **Network.** The engine now needs outbound HTTPS to the MCP host, which is
+  often not the host of the vendor's REST API (`mcp.laratranslate.com`,
+  `api.githubcopilot.com`). Say so in the changelog: an instance behind an
+  egress allowlist stops working until the host is added.
 
 Keep the directory and component names — renaming them breaks every saved flow.
 
@@ -351,3 +373,8 @@ Keep the directory and component names — renaming them breaks every saved flow
 - **An agent flow** with `MCPServer` on the `tools` port, as in
   `18-ai-agents.md`.
 - **A wrong credential**: `validate` rejects it with the vendor's message.
+- **Which code ran.** After a stdio → remote rewrite, a passing flow shows that
+  the remote code ran only if it asserts something the old server did not
+  have — a new tool name is enough. When both servers offer the same tools
+  (Lara), look in the run's log for something only the remote server has, such
+  as a new parameter in a tool's input schema, and name it in the report.
