@@ -360,13 +360,15 @@ Check against `references/20-mcp-servers.md`:
 - `auth.js` `validate` rethrows the caught HTTP client error, or has no `try`/`catch` so it escapes uncaught (its `config` holds the credential) — **error**.
 - Headers or transport options logged (they hold the credential) — **error**.
 - `CallTool` sends text-field values to `array` / `object` / `number` parameters unconverted (nullable types such as `["null", "integer"]` included), or sends an `isError` result on `out` — **error**.
-- `MCPServer` or `CallTool` answers only `content[0].text` where the server puts just a summary there and the data in `structuredContent` — **warning**.
+- `MCPServer` or `CallTool` answers only `content[0].text` where the server puts just a summary there and the data in `structuredContent` or in a later part of `content` (an embedded `resource`) — **warning**.
 - `MCPServer` does not send `output` on its `out` port — **warning**.
 - A 401/403 from the MCP server is retried instead of failing as a `CancelError` — **warning**.
 - The module points at another connector's service (`appmixer:<vendor>`) instead of its own `appmixer:mcpservers:<module>` — **error**: a bundle cannot depend on another connector.
 - `validate` does not call the MCP endpoint (or, for a server that accepts any key, a vendor endpoint or a cheap tool that needs it), so a rejected credential passes connect — **warning**.
 - An OAuth connector for a server whose client is obtained at connect time (dynamic client registration, CIMD), or a PKCE verifier derived from the ticket — **error**: not supported until Appmixer-ai/appmixer-core#5249 ships.
 - A stdio → remote rewrite without a major `bundle.json` bump and a `BREAKING:` entry naming changed tools and account changes — **error**.
+- A rewrite to a cloud-only server that drops a base URL field but still sends the token of an account that carries one, or `validate` sends the token to the stored base URL — **error**.
+- A rewrite whose changelog does not name the new outbound host — **warning**.
 
 ### Dependency changes only (a `package.json` or `package-lock.json` changed)
 Check against `references/19-security-dependency-fixes.md`:
