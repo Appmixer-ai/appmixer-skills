@@ -139,7 +139,12 @@ there is no external ticket to fetch. Ask for whatever is missing:
   Workspaces can hold several vendors side by side — never assume `appmixer`
   when other vendor dirs exist.
 - **API docs URL** — the service's API reference (or an OpenAPI/Swagger spec).
-- **Auth type** — API key, OAuth 2.0, … (derivable from the docs if not stated).
+- **Auth type** — derivable from the docs if not stated. Prefer OAuth 2.0: if
+  the vendor's OAuth is multi-tenant (one OAuth app serves every customer
+  account), it is the choice even when API keys exist. Use an API key or another
+  non-OAuth method only when the vendor has no OAuth or its OAuth needs an app
+  per customer account or instance. See "Choosing the Auth Type" in
+  `02-authentication.md`.
 - **Component list** — which actions/triggers to build. If the user doesn't have
   one, propose a sensible set from the API docs (CRUD on the core entities +
   the most useful triggers) and confirm it before generating.
@@ -233,7 +238,7 @@ Rules:
 
 ### 1f. Summary
 
-Report what was created (files, component count, auth type), then continue with
+Report what was created (files, component count, auth type and why), then continue with
 Step 2.
 
 ---
