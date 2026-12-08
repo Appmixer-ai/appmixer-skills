@@ -4,6 +4,23 @@
 
 Appmixer supports multiple authentication methods. The `auth.js` file defines how users authenticate with the external service.
 
+## Choosing the Auth Type
+
+**Prefer OAuth 2.0 over an API key** when you build a new connector. Decide
+from the vendor's docs before writing `auth.js`:
+
+- **The vendor's OAuth is multi-tenant: use OAuth.** One OAuth app, registered
+  once for the Appmixer instance, lets a user of any vendor account, workspace
+  or org connect (Google, Slack, HubSpot, Xero). Use OAuth even when the API
+  also accepts API keys.
+- **Use an API key or another non-OAuth method only when the vendor has no
+  OAuth, or its OAuth is not multi-tenant.** Not multi-tenant means the OAuth
+  client has to be registered inside each customer's own account or instance
+  (ServiceNow, self-hosted servers), so every user would first create their own
+  OAuth app before connecting.
+- **Say which you chose and why** in the build report: "OAuth, multi-tenant
+  app" or "API key, OAuth needs an app per customer instance".
+
 ## Authentication Types
 
 ### API Key Authentication
