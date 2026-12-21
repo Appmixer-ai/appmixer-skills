@@ -223,6 +223,19 @@ you run a deterministic validator and fix anything it flags, looping until clean
       so orders/paid never fires unless you create with `pending` and then POST
       a `sale` transaction). If a created-as-X entity doesn't fire "X" events,
       that's why.
+    - **An event a person normally causes is often provokable from the flow
+      anyway** — "via API" means any API the flow can reach, not only this vendor's.
+      Email opens, clicks and replies of a sequence/campaign tool: send to a mailbox
+      the test account owns (Gmail plus-address), read it with Gmail `FindEmails`,
+      fetch the tracking pixel or link from the flow with `utils.http.Get`
+      (→ opened/clicked), answer with Gmail `ReplyToEmail` (→ replied). Example:
+      hunter `test-flow-sequence-email-triggers.json`. Look for such a path before
+      you mark a flow manual.
+    - **One-time instance setup is not "manual"**: a subscription made once on the
+      vendor's developer portal, a webhook secret in the connector's config, an
+      account that must exist. The flow still provokes the event by itself once that
+      is in place — leave it unmarked, and name the setup in your report (Not
+      verified / what a person sets up once), like connecting an account.
     - **Event not provokable via API at all** (real storefront/UI action:
       checkout sessions, customer-portal steps)? Still generate the flow —
       trigger lane + `OnStart → Wait` (validators require OnStart) — and add a
@@ -236,7 +249,15 @@ you run a deterministic validator and fix anything it flags, looping until clean
       API rejects an unknown top-level key with 400. Example: cliniko
       `test-flow-newinvoice-trigger.json` (the Cliniko API cannot create invoices). Before you
       reach for it, check that the event really cannot be provoked: a manual flow proves
-      nothing in CI.
+      nothing in CI, and a changed trigger covered only by a manual flow stops the
+      pipeline's Testing stage for a person (run the flow by hand, or descope the
+      trigger). When you do mark it, give the trigger a `test()` (10-trigger-test-method.md)
+      and unit-test its decision logic (`receive()` checks, `tick()` baseline/dedupe), and
+      say in your report which part only the manual run can prove.
+    - **The vendor fires the event on its own schedule** (Google processing a sitemap,
+      nightly recalculations — delays of hours or unknown)? Provoke what you can (submit
+      the sitemap) and mark the flow manual with that reason; the same `test()` and unit
+      tests apply.
     - **Verify the trigger's topic fires at all** before writing the flow: a
       generic "updated" topic can be dead for the whole real journey (per-step
       topics fire instead). Probe the topic with a direct API call first — a
