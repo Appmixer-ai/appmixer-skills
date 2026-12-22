@@ -265,13 +265,13 @@ owner's bill. Until the engine authenticates it:
 - **Keep the HTTP status on the new error in OAuth2** (`error.statusCode =
   status`), in `validateAccessToken` and in `refreshAccessToken`. The engine
   reads `statusCode` (or the axios `response.status`): 400, 401 and 403 mean a
-  rejected token, any other error counts as a failure that passes. A token
+  rejected token, any other error counts as a temporary failure. A token
   rejected by `validateAccessToken` is refreshed; when the refresh is rejected
-  too, or there is no `refreshAccessToken`, the account is marked invalid. With
-  a plain `Error` without the status none of that happens, and the user is never
-  asked to reconnect. `throw new context.InvalidTokenError(message)` says the
-  same thing explicitly; throw it only for a rejected token, never for a 429, a
-  5xx or a network failure.
+  too, the account is marked invalid (without a `refreshAccessToken` see
+  `02-authentication.md`). With a plain `Error` without the status none of that
+  happens, and the user is never asked to reconnect. `throw new
+  context.InvalidTokenError(message)` says the same thing explicitly; throw it
+  only for a rejected token, never for a 429, a 5xx or a network failure.
 
   ```js
   const request = async (context, options, what) => {
@@ -291,7 +291,9 @@ owner's bill. Until the engine authenticates it:
   };
   ```
 - **In an API key `validate` the engine does not read the status.** Only
-  `context.InvalidTokenError` marks the account of a rejected key invalid.
+  `context.InvalidTokenError` marks the account of a rejected key invalid: throw
+  it, with the vendor's reason, when the vendor rejects the key (401/403), and a
+  plain `Error` for anything else.
 
 ### What the validator checks
 
@@ -397,8 +399,10 @@ Keep the directory and component names — renaming them breaks every saved flow
   (`connect` and `close` once), the request `timeout`, `isError` →
   `CancelError` and 429 → retryable `Error`, a 401 → `CancelError`;
   `MCPServer` refusing an unselected tool without contacting the server and
-  answering a failure with 200 + text; `validate` throwing an error that does
-  not hold the key (no `config`).
+  answering a failure with 200 + text; `validate` (in OAuth2 each function that
+  sends a request) throwing an error that does not hold the credential (no
+  `config`), and the errors of `validateAccessToken` and `refreshAccessToken`
+  keeping `statusCode`.
 - **E2E flow** (`artifacts/test-flows/`): `ListTools` against the live server
   with a real account — the tool list is the vendor's, so check the names the
   description relies on; `CallTool` with one read-only tool, and one tool with
