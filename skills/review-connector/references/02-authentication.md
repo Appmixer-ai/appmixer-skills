@@ -122,13 +122,22 @@ See [`examples/auth/oauth2-generic.js`](examples/auth/oauth2-generic.js).
 **Real-World Example (Google OAuth2)**:
 See [`examples/auth/oauth2-google.js`](examples/auth/oauth2-google.js).
 
-**An error thrown by `validateAccessToken` decides what happens to the account.**
-The engine reads its `statusCode` (or the `response.status` of an HTTP client
-error): 400, 401 and 403 mean a rejected token, so the engine refreshes it and,
-when the refresh fails too, marks the account invalid. Any other error counts
-as a failure that passes. When you catch the HTTP client's error and throw your
-own, copy the status (`error.statusCode = err.response.status`) or throw
-`new context.InvalidTokenError(message)`; without it a revoked token is neither
-refreshed nor marked invalid, and the user is never asked to reconnect.
+**An error thrown by `validateAccessToken` or `refreshAccessToken` decides what
+happens to the account.** The engine reads its `statusCode` (or the
+`response.status` of an HTTP client error): 400, 401 and 403 mean a rejected
+token, any other error counts as a failure that passes.
+
+- `validateAccessToken` rejected: the engine calls `refreshAccessToken`.
+- `refreshAccessToken` rejected, or not defined: the engine marks the account
+  invalid. An expired access token goes straight to the refresh, without
+  `validateAccessToken`.
+
+When you catch the HTTP client's error and throw your own, copy the status
+(`error.statusCode = err.response?.status`), in both functions. Without it a
+revoked token is neither refreshed nor marked invalid, and the user is never
+asked to reconnect. `throw new context.InvalidTokenError(message)` does the same
+as a 401; throw it only for a rejected token, because on a 429, a 5xx or a
+network failure it can invalidate a working account. The engine ignores what
+`validateAccessToken` returns: `return false` counts as a valid token, so throw.
 
 ---

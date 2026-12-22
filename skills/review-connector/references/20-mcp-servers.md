@@ -263,15 +263,15 @@ owner's bill. Until the engine authenticates it:
   logs such an error, so this is a second line of defence, and it is what turns
   "Request failed with status code 401" into a message the user can act on.
 - **Keep the HTTP status on the new error in OAuth2** (`error.statusCode =
-  status`). The engine reads `statusCode` (or the axios `response.status`) of
-  an error thrown by `validateAccessToken`: 400, 401 and 403 mean a rejected
-  token, so it refreshes the token and, when that fails too, marks the account
-  invalid; any other error counts as a failure that passes. With a plain
-  `Error` without the status a revoked token is neither refreshed nor marked
-  invalid, and the user is never asked to reconnect.
-  `throw new context.InvalidTokenError(message)` says the same thing
-  explicitly. An API key `validate` needs neither: the engine does not read the
-  status there.
+  status`), in `validateAccessToken` and in `refreshAccessToken`. The engine
+  reads `statusCode` (or the axios `response.status`): 400, 401 and 403 mean a
+  rejected token, any other error counts as a failure that passes. A token
+  rejected by `validateAccessToken` is refreshed; when the refresh is rejected
+  too, or there is no `refreshAccessToken`, the account is marked invalid. With
+  a plain `Error` without the status none of that happens, and the user is never
+  asked to reconnect. `throw new context.InvalidTokenError(message)` says the
+  same thing explicitly; throw it only for a rejected token, never for a 429, a
+  5xx or a network failure.
 
   ```js
   const request = async (context, options, what) => {
@@ -282,12 +282,16 @@ owner's bill. Until the engine authenticates it:
           if (!status) {
               throw new Error(`Cannot reach Acme to ${what}: ${err.code || err.message}`);
           }
-          const error = new Error(`Acme answered HTTP ${status} to ${what}.`);
+          // The vendor's own reason; read the field its API uses.
+          const reason = err.response.data?.error_description || err.response.data?.message;
+          const error = new Error(`Acme answered HTTP ${status} to ${what}${reason ? `: ${reason}` : '.'}`);
           error.statusCode = status;
           throw error;
       }
   };
   ```
+- **In an API key `validate` the engine does not read the status.** Only
+  `context.InvalidTokenError` marks the account of a rejected key invalid.
 
 ### What the validator checks
 
