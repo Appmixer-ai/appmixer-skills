@@ -357,7 +357,8 @@ Check against `references/20-mcp-servers.md`:
 - No request `timeout` passed to `callTool` / `listTools` (the SDK default of 60 s cuts slow tools off) — **error**.
 - `MCPServer` `callTool` runs a tool that is not checked in **Tools** (its webhook answers without credentials) — **error**.
 - `MCPServer` answers a failed `callTool` with an error status (the agent's model then sees only "status code 500") — **warning**.
-- `auth.js` `validate` rethrows the caught HTTP client error, or has no `try`/`catch` so it escapes uncaught (its `config` holds the credential) — **error**.
+- `auth.js` (`validate`, or an OAuth2 function) rethrows the caught HTTP client error, or has no `try`/`catch` so it escapes uncaught (its `config` holds the credential) — **error**.
+- An OAuth2 `validateAccessToken` replaces the HTTP client's error with one that has no `statusCode` (and is no `context.InvalidTokenError`) — **error**: the engine no longer sees a rejected token (400/401/403), so it neither refreshes it nor marks the account invalid.
 - Headers or transport options logged (they hold the credential) — **error**.
 - `CallTool` sends text-field values to `array` / `object` / `number` parameters unconverted (nullable types such as `["null", "integer"]` included), or sends an `isError` result on `out` — **error**.
 - `MCPServer` or `CallTool` answers only `content[0].text` where the server puts just a summary there and the data in `structuredContent` or in a later part of `content` (an embedded `resource`) — **warning**.

@@ -122,4 +122,13 @@ See [`examples/auth/oauth2-generic.js`](examples/auth/oauth2-generic.js).
 **Real-World Example (Google OAuth2)**:
 See [`examples/auth/oauth2-google.js`](examples/auth/oauth2-google.js).
 
+**An error thrown by `validateAccessToken` decides what happens to the account.**
+The engine reads its `statusCode` (or the `response.status` of an HTTP client
+error): 400, 401 and 403 mean a rejected token, so the engine refreshes it and,
+when the refresh fails too, marks the account invalid. Any other error counts
+as a failure that passes. When you catch the HTTP client's error and throw your
+own, copy the status (`error.statusCode = err.response.status`) or throw
+`new context.InvalidTokenError(message)`; without it a revoked token is neither
+refreshed nor marked invalid, and the user is never asked to reconnect.
+
 ---
