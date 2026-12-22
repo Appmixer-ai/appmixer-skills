@@ -251,23 +251,64 @@ owner's bill. Until the engine authenticates it:
 - **`validate` calls the MCP endpoint** (an `initialize` POST, see Auth item 2)
   and on 401/403 shows the vendor's own reason (`err.response.data.error.message`
   or the vendor's field).
-- **Never let the HTTP client's error out of `validate`.** The axios error from
-  `context.httpRequest` holds the request in `err.config`, with the
-  `Authorization` header — the key is in `err.toJSON()` and `util.inspect(err)`.
-  Catch it and throw a new `Error` with the status and the vendor's reason, or
-  the network `err.code`. A `validate` without a `try`/`catch` leaks the key
-  the same way as one that rethrows.
+- **Never let the HTTP client's error out of `auth.js`.** The axios error from
+  `context.httpRequest` holds the request in `err.config`: the `Authorization`
+  header, and for an OAuth token exchange the client secret in the body — both
+  are in `err.toJSON()` and `util.inspect(err)`. Catch it and throw a new
+  `Error` with the status and the vendor's reason, or the network `err.code`.
+  A call with no `try`/`catch` lets the error out the same way as a catch that
+  rethrows. This holds for `validate` and for the OAuth2 functions
+  (`requestAccessToken`, `requestProfileInfo`, `validateAccessToken`,
+  `refreshAccessToken`). The engine drops the request headers and body when it
+  logs such an error, so this is a second line of defence, and it is what turns
+  "Request failed with status code 401" into a message the user can act on.
+- **Keep the HTTP status on the new error in OAuth2** (`error.statusCode =
+  status`), in `validateAccessToken` and in `refreshAccessToken`. The engine
+  reads `statusCode` (or the axios `response.status`): 400, 401 and 403 mean a
+  rejected token, any other error counts as a temporary failure. A token
+  rejected by `validateAccessToken` is refreshed; when the refresh is rejected
+  too, the account is marked invalid (without a `refreshAccessToken` see
+  `02-authentication.md`). With a plain `Error` without the status none of that
+  happens, and the user is never asked to reconnect. `throw new
+  context.InvalidTokenError(message)` says the same thing explicitly; throw it
+  only for a rejected token, never for a 429, a 5xx or a network failure.
+
+  ```js
+  const request = async (context, options, what) => {
+      try {
+          return await context.httpRequest(options);
+      } catch (err) {
+          const status = err.response?.status;
+          if (!status) {
+              throw new Error(`Cannot reach Acme to ${what}: ${err.code || err.message}`);
+          }
+          // The vendor's own reason; read the field its API uses.
+          const reason = err.response.data?.error_description || err.response.data?.message;
+          const error = new Error(`Acme answered HTTP ${status} to ${what}${reason ? `: ${reason}` : '.'}`);
+          error.statusCode = status;
+          throw error;
+      }
+  };
+  ```
+- **In an API key `validate` the engine does not read the status.** Only
+  `context.InvalidTokenError` marks the account of a rejected key invalid: throw
+  it, with the vendor's reason, when the vendor rejects the key (401/403), and a
+  plain `Error` for anything else.
 
 ### What the validator checks
 
 `appmixer connector validate` rule `mcp-remote-standards` (Appmixer-ai/appmixer-cli#502)
 runs on every module whose own `.js` files use the Streamable HTTP or SSE
-client transport: a request `timeout:` in the client code, the Tools selection
-read in `MCPServer`'s `callTool` branch (when `MCPServer` offers one), `isError`
-read in `CallTool`, no caught error rethrown as is in `auth.js` (failures), and
-an `MCPServer` response status other than 200 (warning). It does not see a
-`validate` that has no `try`/`catch` at all. The review-connector skill checks
-the rest.
+client transport. It parses the code, so a comment does not satisfy a check.
+Failures: no request `timeout` option in the client code (the timeout of an HTTP
+call does not count); `MCPServer`'s `callTool` branch does not test the tool's
+name against the Tools selection (when `MCPServer` offers one — reading the
+selection is not enough); `CallTool` never reads `isError`; `auth.js` rethrows a
+caught error as is, or calls `context.httpRequest` with no `try`/`catch` around
+it. Warnings: an `MCPServer` response status other than 200, and a request
+timeout that is a constant of 60 s or less. It does not check that the new
+error in an OAuth2 `auth.js` keeps `statusCode`. The review-connector skill
+checks that and the rest.
 
 The generic `streamable_http_mcp` (the user enters the URL and the request
 headers in the component, no account) follows the same rules except the fixed
@@ -358,8 +399,10 @@ Keep the directory and component names — renaming them breaks every saved flow
   (`connect` and `close` once), the request `timeout`, `isError` →
   `CancelError` and 429 → retryable `Error`, a 401 → `CancelError`;
   `MCPServer` refusing an unselected tool without contacting the server and
-  answering a failure with 200 + text; `validate` throwing an error that does
-  not hold the key (no `config`).
+  answering a failure with 200 + text; `validate` (in OAuth2 each function that
+  sends a request) throwing an error that does not hold the credential (no
+  `config`), and the errors of `validateAccessToken` and `refreshAccessToken`
+  keeping `statusCode`.
 - **E2E flow** (`artifacts/test-flows/`): `ListTools` against the live server
   with a real account — the tool list is the vendor's, so check the names the
   description relies on; `CallTool` with one read-only tool, and one tool with

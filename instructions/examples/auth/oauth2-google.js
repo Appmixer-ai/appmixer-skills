@@ -92,6 +92,8 @@ module.exports = {
                 };
             },
 
+            // The engine ignores the return value: a rejected token must throw.
+            // An HTTP 400/401/403 from httpRequest already does.
             validateAccessToken: async function(context) {
                 const response = await context.httpRequest({
                     method: 'GET',
@@ -101,11 +103,9 @@ module.exports = {
                     }
                 });
 
-                if (response.data.expires_in) {
-                    return !!response.data.expires_in;
+                if (!response.data.expires_in) {
+                    throw new context.InvalidTokenError('The access token has expired.');
                 }
-
-                return false;
             }
         };
     }

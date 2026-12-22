@@ -357,7 +357,7 @@ Check against `references/20-mcp-servers.md`:
 - No request `timeout` passed to `callTool` / `listTools` (the SDK default of 60 s cuts slow tools off) — **error**.
 - `MCPServer` `callTool` runs a tool that is not checked in **Tools** (its webhook answers without credentials) — **error**.
 - `MCPServer` answers a failed `callTool` with an error status (the agent's model then sees only "status code 500") — **warning**.
-- `auth.js` `validate` rethrows the caught HTTP client error, or has no `try`/`catch` so it escapes uncaught (its `config` holds the credential) — **error**.
+- `auth.js` (`validate`, or an OAuth2 function) rethrows the caught HTTP client error, or has no `try`/`catch` so it escapes uncaught (its `config` holds the credential) — **error**. Whether the new error still tells the engine that a token was rejected: "Connector-level files", item 6.
 - Headers or transport options logged (they hold the credential) — **error**.
 - `CallTool` sends text-field values to `array` / `object` / `number` parameters unconverted (nullable types such as `["null", "integer"]` included), or sends an `isError` result on `out` — **error**.
 - `MCPServer` or `CallTool` answers only `content[0].text` where the server puts just a summary there and the data in `structuredContent` or in a later part of `content` (an embedded `resource`) — **warning**.
@@ -399,6 +399,18 @@ Check against `references/01-connectors.md` and `references/02-authentication.md
 5. **`requestProfileInfo` of an `apiKey` auth** returns the profile, or an object
    with the obfuscated key when the API has no profile endpoint
    ("auth.js Requirements" in `08-best-practices.md`) — `warning` otherwise.
+6. **A rejected token reaches the engine** (MCP connectors included; "An error
+   thrown by `validateAccessToken`…" in `02-authentication.md`):
+   - an OAuth2 `validateAccessToken` or `refreshAccessToken` replaces the HTTP
+     client's error with one that has no `statusCode` and is no
+     `context.InvalidTokenError` = `error`: a revoked token is neither refreshed
+     nor marked invalid;
+   - `validateAccessToken` reports a rejected token only through its return value
+     (`return false`, `return !!data.id`), which the engine ignores = `error`
+     when the vendor answers a rejected token with HTTP 200; no finding when it
+     answers 400/401/403, that error already gets through;
+   - `context.InvalidTokenError` thrown for a temporary failure (429, 5xx,
+     network) = `error`: it can invalidate a working account.
 
 ### Cross-cutting
 - Naming consistency with sibling components.
