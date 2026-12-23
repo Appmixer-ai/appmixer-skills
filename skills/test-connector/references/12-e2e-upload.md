@@ -394,7 +394,7 @@ trigger keeps failing.
 different CLI login do NOT touch the e2e user's copies), for every affected component:
 
 ```bash
-appmixer remove <vendor>.<connector>.<module>.<Component>
+appmixer remove <vendor>.<connector>.<module>.<Component> --yes   # without --yes it removes nothing
 sleep 1
 appmixer publish "$PWD/<vendor>.<connector>.zip"
 ```
