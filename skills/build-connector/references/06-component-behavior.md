@@ -141,6 +141,14 @@ module.exports = {
 };
 ```
 
+**`tick()` reads what is there and returns; it never waits for an event.** A call
+that blocks until something happens (a MongoDB change stream's `hasNext()` /
+`next()`, a long poll without a timeout, a blocking queue read) keeps the tick
+running for as long as nothing happens, and the flow cannot be stopped in the
+meantime. Drain with the non-blocking variant (`tryNext()` until it returns
+`null`), save the position (resume token, cursor, last id) in the state, close
+what you opened, and let the next tick go on from there.
+
 ### Webhook Components
 
 Registration belongs to the lifecycle methods, not to `receive()` (see

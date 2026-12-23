@@ -157,10 +157,17 @@ you run a deterministic validator and fix anything it flags, looping until clean
    something the header or parameter changes (an `Accept` that switches the
    response format, a filter that changes the first item), not just on a 200.
    Enforced (string type) by `lambda-string-schema`.
-10. **Assert assertions** are only `equal`, `notEmpty`, `regex`.
+10. **Assert assertions** are only `equal`, `notEmpty`, `regex`. Write `expected`
+    as a **string, for booleans too**: `"expected": "true"`, never `true`. Assert
+    turns a boolean `field` into `"true"` / `"false"` before it compares, so a JSON
+    boolean in `expected` never matches and the flow fails on a correct value.
 11. **Prefer modifiers over CodeBlock** (g_jsonPath/g_first/g_now+g_addTimeSpan/…);
     CodeBlock is a last resort.
 12. **No hardcoded dates** — compute with `g_now` + `g_addTimeSpan` (determinism).
+    `g_now` is evaluated again in **every step** that uses it, so two steps get two
+    different values. A value a later step must match (a unique name, an alias, a
+    date to filter by) comes from one place: `$.<onStart>.out.started`, or the
+    output of the step that created the record.
 13. **Clean up what you create** — a flow that Creates a resource should Delete it.
 14. **Layout flows as a left→right staircase** — grid minimums **MIN_DX = 208**
     (horizontal gap between components) and **MIN_DY = 128** (vertical). Pattern: a
@@ -181,12 +188,15 @@ you run a deterministic validator and fix anything it flags, looping until clean
     (`searchTerm`-style inputs) read an eventually-consistent index: a record
     created a second earlier is deterministically missing (and archived/deleted
     records are often excluded by default). Verify with Get-by-ID or a
-    consistent list filter (`where Name=="…"` + `includeArchived` in Xero) —
-    list endpoints read the primary store.
+    consistent list filter (`where Name=="…"` + `includeArchived` in Xero).
+    Most list endpoints read the primary store, but **not all**: Hunter's
+    `GET /leads` misses a lead created a second earlier. When the flow has to run a
+    Find on a record it just created and the docs do not promise consistency, put a
+    `Wait` of `1m` between the Create and the Find.
 17. **Unique names per run where the API enforces uniqueness** — contact names,
     option/category names etc. reject duplicates. Either make the name unique
     per run (append `{{{mod}}}` bound to `$.<onStart>.out.started`, or
-    `g_now`/timestamp modifiers) or create+archive/delete in the same flow so
+    `g_now` when no later step needs the same name, see rule 12) or create+archive/delete in the same flow so
     the name is reusable. NEVER create per-run instances of org-capped
     resources (e.g. Xero allows max 2 active tracking categories per org) —
     reuse an existing one via `items[0]` instead.

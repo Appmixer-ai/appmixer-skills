@@ -90,7 +90,9 @@ renamed between releases) can fail on warm engine workers with `ENOENT` inside
 `node_modules`, because Node caches resolved paths per directory. The engine
 unpacks a module into `<module>-<version>` from its `module.json` (or
 `service.json`): bump that `version` too, so the new code lands in a new
-directory.
+directory; add the field when the file has none. The `version` in
+`package.json` / `package-lock.json` does **not** move the directory: bumping it
+for `utils.controls` changed nothing and cost a round.
 
 ## Scope of the change
 
