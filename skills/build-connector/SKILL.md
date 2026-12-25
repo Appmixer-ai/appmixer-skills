@@ -56,17 +56,17 @@ https://github.com/appmixer-ai/appmixer-connectors.
 | `16-agent-instructions.md` | Fixing a bug in an existing component — measured cause, smallest fix, one regression test; where to record what you learn |
 | `17-demo-flows.md` | Optional demo flows in `artifacts/demo-flows/` — conventions, the schema-variable rule |
 | `18-ai-agents.md` | AI Agent components — the `tools` port (plain tools, chains, `Tool Start`, MCP), memory, files, testing |
-| `19-security-dependency-fixes.md` | Fixing a vulnerable npm dependency — `npm ci` lockfiles, Node 18, `overrides`, one bump per connector |
+| `19-security-dependency-fixes.md` | Fixing a vulnerable npm dependency — `npm ci` lockfiles, Node 24, `overrides`, one bump per connector |
 | `20-mcp-servers.md` | MCP server connectors (`appmixer.mcpservers.*`) — remote first, fixed vendor URL, own auth, the reference lib.js / MCPServer / CallTool, rewriting a stdio one |
 
 Consult these when generating code, debugging failures, or reviewing output.
 
 **Before changing a `package.json` or `package-lock.json` for a security reason
 (a security advisory, an `npm audit` finding), read `19-security-dependency-fixes.md`.**
-The engine installs with `npm ci` on Node 18: a lockfile out of sync, or a fixed
-version that needs Node 20, makes the connector uninstallable. A bundled HTTP
+The engine installs with `npm ci` on Node 24: a lockfile out of sync, or a fixed
+version that does not load there, makes the connector uninstallable. A bundled HTTP
 client is removed in favour of `context.httpRequest`, not upgraded; with no
-Node-18 fix, report it instead of forcing it.
+fix that runs on Node 24, report it instead of forcing it.
 
 **Before writing any component whose operation does not finish inside one
 request — a transcription, a render, a scrape/dataset job, an enrichment, a

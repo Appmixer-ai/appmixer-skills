@@ -20,7 +20,7 @@ Decide in this order and write the outcome into the change description:
    rewrite it yet; note on its issue that it waits for that.
 2. **Only an official local package** (npm / Docker, stdio) → stdio is allowed.
    Its dependencies follow `19-security-dependency-fixes.md`; tenants run
-   Node 18, so a package that needs a newer Node is ported into a bundled
+   Node 24, so a package that needs a newer Node is ported into a bundled
    `server.js`, and the change description says so.
 3. **No vendor server at all** (community package, or no external service) →
    only with a stated reason; prefer an action connector instead.
@@ -32,9 +32,8 @@ an `initialize` POST to the URL must answer — an unauthenticated `401` with a
 `WWW-Authenticate: Bearer resource_metadata=…` header counts as live.
 
 Why: the stdio copies pin a snapshot of the vendor's tools, have to be
-re-ported by hand on every vendor change (upstream packages mostly need
-Node 20+, tenants run Node 18), carry their own dependency tree and security
-advisories, and start one child process per call with the account's
+re-ported by hand on every vendor change, carry their own dependency tree and
+security advisories, and start one child process per call with the account's
 credentials in its environment. Most of them were ports of the reference
 servers that `modelcontextprotocol/servers` archived in May 2025.
 
