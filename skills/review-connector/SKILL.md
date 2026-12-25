@@ -32,7 +32,7 @@ The rules to check live in the `references/` directory next to this SKILL.md:
 | `10-trigger-test-method.md` | Trigger `test(context)` rules for Flow Test Mode |
 | `14-async-components.md` | Jobs that finish later — self-callback vs. continuation chain |
 | `18-ai-agents.md` | AI Agent components — ports, the `tools` port mechanisms, memory, provider mapping |
-| `19-security-dependency-fixes.md` | Dependency changes — lockfile in sync for `npm ci`, Node 18, no bundled HTTP client |
+| `19-security-dependency-fixes.md` | Dependency changes — lockfile in sync for `npm ci`, Node 24, no bundled HTTP client |
 | `20-mcp-servers.md` | MCP server connectors — remote first, fixed vendor URL, own auth, request timeout, Tools enforced on callTool, breaking rewrite |
 
 Complete example files (component.json, behaviors, auth.js, lib.js) are in
@@ -373,7 +373,7 @@ Check against `references/20-mcp-servers.md`:
 ### Dependency changes only (a `package.json` or `package-lock.json` changed)
 Check against `references/19-security-dependency-fixes.md`:
 - `package-lock.json` changed together with its `package.json` and in sync (`npm ci` passes) — **error** otherwise: the engine installs with `npm ci`.
-- The new versions run on Node 18 (`engines.node`, not ESM-only) — **error** otherwise.
+- The new versions run on Node 24 (`engines.node` allows it, the file that requires them loads) — **error** otherwise. ESM-only or "needs Node 20/22" is not a finding.
 - No connector-level `axios` / `request` / `node-fetch`; HTTP goes through `context.httpRequest` — **error** for a newly added one.
 - `overrides` used only for transitive dependencies, with the reason in the change description — **warning** otherwise.
 - One `bundle.json` bump per changed connector with a changelog entry; workspace-root tooling is not changed together with connectors — **warning** otherwise.

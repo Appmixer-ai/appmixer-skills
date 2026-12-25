@@ -21,25 +21,24 @@ touching a `package.json` or `package-lock.json` for a security reason.
   tooling and never ships with a connector. Fix it separately from connector
   changes.
 
-## The runtime is Node 18
+## The runtime is Node 24
 
-Connector dependencies load in the **customer's** engine, and tenants still
-run Node 18. A dependency that needs a newer Node breaks the install of every
+Connector dependencies load in the engine, and the engine runs Node 24. A
+fixed version that needs Node 20 or 22 is fine; do not hold a fix back for an
+older Node. A dependency that does not load there breaks the install of every
 component that requires it, usually with a misleading error that names an
-unrelated component (`File is not defined`, `import.meta.dirname` undefined,
-`ERR_REQUIRE_ESM`).
+unrelated component.
 
-Before choosing a fixed version, check it on Node 18:
+Before choosing a fixed version, check it on Node 24:
 
 - `engines.node` of the fixed version and of its new dependencies
-  (`npm view <pkg>@<version> engines`) — it must allow 18.17;
-- the module format — an ESM-only release cannot be `require()`d by a
-  CommonJS component on Node 18;
-- `npx -y node@18 -e "require('./<file that requires it>')"` in the connector
-  directory, and the connector's unit tests under `npx -y node@18`.
-
-Known traps: `undici` 7 (needs Node 20.18), `uuid` 13 (ESM only), current
-`@aws-sdk/*` lines (Node 20), packages using `import.meta.dirname`.
+  (`npm view <pkg>@<version> engines`) — it must allow Node 24;
+- the module format — a CommonJS component can `require()` an ESM-only release
+  on Node 24, except one with a top-level `await`
+  (`ERR_REQUIRE_ASYNC_MODULE`). `require()` then returns the module namespace,
+  so a default export is under `.default`;
+- `npx -y node@24 -e "require('./<file that requires it>')"` in the connector
+  directory, and the connector's unit tests under `npx -y node@24`.
 
 ## Choosing the fix
 
@@ -50,17 +49,16 @@ Pick the first that applies:
    `context.httpRequest`, which is the engine's axios 1.x, in components and
    plugins alike. Remove the vulnerable package rather than upgrade it. axios
    1.x rejects a `url.parse()` object as `url`, so pass strings.
-2. **A direct dependency with a Node-18 fixed release.** Bump it in
-   `package.json` to the lowest fixed version that runs on Node 18 (the
-   advisory's *first patched version*, or the last patched line that still
-   supports 18), then regenerate the lockfile.
+2. **A direct dependency with a fixed release.** Bump it in
+   `package.json` to the lowest fixed version that runs on Node 24 (normally
+   the advisory's *first patched version*), then regenerate the lockfile.
 3. **A transitive dependency.** Prefer bumping the direct dependency that pulls
    it in. If no release of the parent fixes it, pin the transitive one with
    **`overrides`** in the same `package.json`, to a fixed version the parent's
    range still accepts or that is API-compatible, and say why in the commit.
 4. **Deprecated with no fix** (`request`, `request-promise`). Replace the
    library: `context.httpRequest`, or a maintained client.
-5. **No release works on Node 18.** Do not force it and do not silence the
+5. **No fixed release works on Node 24.** Do not force it and do not silence the
    finding. Leave the dependency and report why it cannot be fixed yet: the
    fixed version, its `engines`, what fails.
 
@@ -106,7 +104,7 @@ directory.
 
 A security fix must not change what the connector does:
 
-- unit tests of each changed connector, on Node 18 as above;
+- unit tests of each changed connector, on Node 24 as above;
 - `appmixer connector validate <connector>` (or the workspace's wrapper of
   it) and eslint when the workspace has it, as for any change;
 - for a replaced library: compare the requests the old and new code send (the
